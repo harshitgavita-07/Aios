@@ -1,0 +1,16 @@
+# Optional embeddings / RAG stack.
+#
+# Nothing on the default path imports these today: the memory + retrieval module
+# they are for is still on the roadmap (Phase 2), so installing this is only
+# needed if you are building that module.
+#
+# sentence-transformers pulls in PyTorch. On Linux that resolves to the CUDA
+# wheels and costs ~3.3 GB of downloads (~6.5 GB installed). On a CPU-only box
+# install the CPU build of torch first, then this file:
+#
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+#   pip install -r requirements-optional.txt
+
+sentence-transformers>=2.2.0
+faiss-cpu>=1.7.0
+numpy>=1.24.0
