@@ -1,0 +1,9 @@
+# Desktop app only (app.py). The core engines, the demo and the tests import
+# none of this.
+#
+#   pip install -r requirements-gui.txt
+#   python app.py
+
+PySide6>=6.6.0
+ollama>=0.4.0
+requests>=2.31.0

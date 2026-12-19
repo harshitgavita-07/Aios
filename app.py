@@ -45,6 +45,15 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Optional
 
+try:
+    import PySide6  # noqa: F401
+except ImportError:  # the GUI stack is optional: core, demo and tests never import it
+    sys.exit(
+        "AIOS desktop app needs its GUI dependencies.\n"
+        "Install them with:  pip install -r requirements-gui.txt\n"
+        "The core engines, the demo and the tests need none of them -- see README.md."
+    )
+
 from PySide6.QtCore import (
     QEasingCurve,
     QEvent,

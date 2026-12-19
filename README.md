@@ -118,19 +118,22 @@ Terminal is the one plugin with an execution backend today (through SCR Runtime)
 
 ### Requirements
 
-- Python 3.10+
-- Node.js 18+ (for SCR Runtime)
-- Playwright browsers
+- Python 3.10+ -- that is all the core needs
+- Optional, for the desktop app: Node.js 18+ with a sibling `../SCR` build, and PySide6
 
-### Get running in under 60 seconds
+### Try the core in 60 seconds (no GUI, no model, no Node)
 
 ```bash
-# Clone the repository
-git clone https://github.com/harshitgavita-07/Aios.git
-cd Aios
+git clone https://github.com/harshitgavita-07/Aios.git && cd Aios
+pip install -r requirements.txt          # a few MB -- pytest is the only third-party package
+python examples/verified_delegation.py   # an agent claims "done"; AIOS checks the disk and catches it
+python -m pytest                         # core tests: intent -> plan -> execute -> verify
+```
 
-# Install Python dependencies
-pip install -r requirements.txt
+### Run the desktop app
+
+```bash
+pip install -r requirements-gui.txt      # PySide6 + Ollama client
 
 # Install SCR Runtime (developed locally alongside AIOS -- see package.json;
 # requires a sibling checkout at ../SCR with `npm run build` already run there)
@@ -144,19 +147,22 @@ python -m playwright install chromium
 python app.py
 ```
 
-### Try the core in 60 seconds (no GUI, no model, no Node)
+### What each requirements file installs
 
-```bash
-git clone https://github.com/harshitgavita-07/Aios.git && cd Aios
-pip install pytest
-python examples/verified_delegation.py   # an agent claims "done"; AIOS checks the disk and catches it
-python -m pytest                         # core tests: intent -> plan -> execute -> verify
-```
+| File | What it is for | Download size |
+|---|---|---|
+| `requirements.txt` | Intent, planning and verification engines, plan executor, adapters, demo, tests. Standard library only, plus `pytest`. | ~2 MB |
+| `requirements-gui.txt` | `app.py`: PySide6, the Ollama client, requests. | ~270 MB |
+| `requirements-optional.txt` | Embeddings / vector search for the roadmap memory module. Nothing imports it yet. | ~3.1 GB (torch + CUDA wheels; ~6.5 GB installed) |
+| `requirements-dev.txt` | `requirements.txt` + `black`. | ~2 MB |
+
+Nothing on the core path imports the GUI or the ML stack, so a clone that only runs the
+engines, the demo and the tests never downloads torch.
 
 **What is real today:** the intent, planning and verification engines and the plan executor are
 pure Python and tested. Real execution currently goes through the SCR Runtime for `terminal`
 steps only; other plugins return an honest "no backend yet" failure. The desktop app
-(`app.py`) additionally needs PySide6 and a local `../SCR` build.
+(`app.py`) additionally needs `requirements-gui.txt` and a local `../SCR` build.
 The built-in file checks (`file_exists`, `file_missing`, `content_check`, `directory_exists`) look at the
 real disk using the `path` you pass in `expected`, and ignore what the agent reported. With no `path`
 they fail closed. Other checks (URL, title, exit code, ...) still read the result data the runtime
@@ -243,7 +249,9 @@ python examples/verified_delegation.py # runnable demo
 Aios/
 ├── app.py                           # Desktop entry point (Qt bubble + workspace UI)
 ├── settings.py                      # Settings panel (model catalog / install helpers)
-├── requirements.txt                 # Desktop app dependencies
+├── requirements.txt                 # Core dependencies (stdlib + pytest)
+├── requirements-gui.txt             # Desktop app: PySide6 + Ollama
+├── requirements-optional.txt        # Optional embeddings/RAG stack (torch, ~6.5 GB)
 ├── package.json                     # Node-side manifest for the SCR Runtime adapter
 ├── README.md                        # This file
 ├── src/
