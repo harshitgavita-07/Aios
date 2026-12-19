@@ -270,10 +270,11 @@ class VerificationEngine:
         step: Optional[TaskStep]
     ) -> dict[str, Any]:
         """Verify page loaded successfully."""
-        if not result.data:
-            return {"success": False, "reason": "No page data available"}
-        
-        success = result.data.get("loaded", True)
+        if not isinstance(result.data, dict) or "loaded" not in result.data:
+            # Fail closed: no 'loaded' flag means we cannot check, not that it loaded.
+            return {"success": False, "reason": "result data has no 'loaded' field; cannot verify page load"}
+
+        success = bool(result.data["loaded"])
         return {"success": success, "evidence": {"loaded": success}}
     
     def _verify_title(
@@ -318,10 +319,11 @@ class VerificationEngine:
         step: Optional[TaskStep]
     ) -> dict[str, Any]:
         """Verify state changed as expected."""
-        if not result.data:
-            return {"success": False, "reason": "No state data available"}
-        
-        changed = result.data.get("state_changed", True)
+        if not isinstance(result.data, dict) or "state_changed" not in result.data:
+            # Fail closed: no flag means we cannot check, not that it changed.
+            return {"success": False, "reason": "result data has no 'state_changed' field; cannot verify"}
+
+        changed = bool(result.data["state_changed"])
         success = changed
         return {"success": success, "evidence": {"changed": changed}}
     
@@ -347,13 +349,25 @@ class VerificationEngine:
         expected: dict[str, Any],
         step: Optional[TaskStep]
     ) -> dict[str, Any]:
-        """Verify command exit code."""
-        if not result.data:
+        """Verify command exit code.
+
+        Accepts both spellings: 'exit_code' from hand-built results and
+        'exitCode' from SCR Runtime's bridge, which is what a real
+        terminal step actually returns.
+        """
+        data = result.data if isinstance(result.data, dict) else None
+        if not data:
             return {"success": False, "reason": "No exit code data available"}
-        
-        exit_code = result.data.get("exit_code", -1)
-        expected_code = expected.get("exit_code", 0)
-        
+
+        if "exit_code" in data:
+            exit_code = data["exit_code"]
+        elif "exitCode" in data:
+            exit_code = data["exitCode"]
+        else:
+            return {"success": False, "reason": "result data has no exit_code/exitCode; cannot verify"}
+
+        expected_code = expected.get("exit_code", expected.get("exitCode", 0))
+
         success = exit_code == expected_code
         return {"success": success, "evidence": {"exit_code": exit_code}}
     
@@ -363,11 +377,21 @@ class VerificationEngine:
         expected: dict[str, Any],
         step: Optional[TaskStep]
     ) -> dict[str, Any]:
-        """Verify command output contains expected text."""
-        if not result.data:
+        """Verify command output contains expected text.
+
+        SCR Runtime returns stdout/stderr separately rather than a single
+        'output' string, so both shapes are accepted.
+        """
+        data = result.data if isinstance(result.data, dict) else None
+        if not data:
             return {"success": False, "reason": "No output data available"}
-        
-        output = result.data.get("output", "")
+
+        if "output" in data:
+            output = data["output"] or ""
+        else:
+            output = "\n".join(
+                part for part in (data.get("stdout"), data.get("stderr")) if part
+            )
         
         if "output_contains" in expected:
             success = expected["output_contains"] in output
@@ -392,7 +416,7 @@ class VerificationEngine:
         
         for key, expected_value in expected.items():
             if key.startswith("side_effect_"):
-                actual_value = side_effects.get(key[14:], None)
+                actual_value = side_effects.get(key[len("side_effect_"):], None)
                 if actual_value != expected_value:
                     return {"success": False, "reason": f"Side effect {key} not matched"}
         
@@ -409,7 +433,10 @@ class VerificationEngine:
         if path is None:
             return self._no_path()
         exists = os.path.isdir(path)
-        return {"success": exists, "evidence": {"path": path, "exists": exists, "verified_on_disk": True}}
+        if not exists:
+            return {"success": False, "reason": f"no directory at {path}",
+                    "evidence": {"path": path, "exists": False, "verified_on_disk": True}}
+        return {"success": True, "evidence": {"path": path, "exists": True, "verified_on_disk": True}}
 
     def _verify_git_remote(
         self,
@@ -476,7 +503,10 @@ class VerificationEngine:
         if path is None:
             return self._no_path()
         exists = os.path.isfile(path)
-        return {"success": exists, "evidence": {"path": path, "exists": exists, "verified_on_disk": True}}
+        if not exists:
+            return {"success": False, "reason": f"no file at {path}",
+                    "evidence": {"path": path, "exists": False, "verified_on_disk": True}}
+        return {"success": True, "evidence": {"path": path, "exists": True, "verified_on_disk": True}}
 
     def _verify_file_missing(
         self,
@@ -489,7 +519,10 @@ class VerificationEngine:
         if path is None:
             return self._no_path()
         missing = not os.path.exists(path)
-        return {"success": missing, "evidence": {"path": path, "missing": missing, "verified_on_disk": True}}
+        if not missing:
+            return {"success": False, "reason": f"{path} still exists on disk",
+                    "evidence": {"path": path, "missing": False, "verified_on_disk": True}}
+        return {"success": True, "evidence": {"path": path, "missing": True, "verified_on_disk": True}}
 
     MAX_CONTENT_READ = 1_000_000  # bytes; verification never slurps huge files
 

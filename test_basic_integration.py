@@ -1,5 +1,12 @@
-#!/usr/bin/env python3
-"""Basic smoke tests for llama.cpp integration components."""
+import pytest
+
+pytest.skip(
+    "Legacy smoke test: targets modules (hardware, llm_config) that were removed in the v1-beta "
+    "refactor (see git history before 8a485df). Its checks caught their own ImportError and returned "
+    "False, which pytest counted as a pass, so it reported green without testing anything. "
+    "Skipped on purpose, not deleted.",
+    allow_module_level=True,
+)
 
 import os
 import sys
