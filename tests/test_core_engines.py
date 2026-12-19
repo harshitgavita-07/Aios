@@ -136,3 +136,44 @@ def test_executor_emits_events():
     plan = ExecutionPlan(intent_id="i", steps=[TaskStep("a", "a", "run")])
     asyncio.run(PlanExecutor(FakeRuntime(), on_event=events.append).execute(plan))
     assert [e.type for e in events] == ["ExecutionStarted", "ExecutionProgress", "ExecutionFinished"]
+
+
+def test_run_check_reads_real_scr_runtime_payload():
+    # SCR Runtime's bridge reports exitCode/stdout, not exit_code/output.
+    r = ActionResult(action_id="a", success=True,
+                     data={"command": "echo hi", "stdout": "hi\n", "stderr": "", "exitCode": 0})
+    v = VerificationEngine(max_retries=0).verify(
+        r, {"exit_code": 0, "output_contains": "hi"}, TaskStep("a", "x", "run"))
+    assert v.success, v.failures
+
+
+def test_run_check_fails_closed_without_exit_code():
+    r = ActionResult(action_id="a", success=True, data={"stdout": "hi"})
+    v = VerificationEngine(max_retries=0).verify(r, {"exit_code": 0}, TaskStep("a", "x", "run"))
+    assert not v.success and any("exit_code" in f for f in v.failures)
+
+
+def test_page_load_fails_closed_when_result_has_no_loaded_flag():
+    r = ActionResult(action_id="a", success=True, data={"url": "https://example.com"})
+    v = VerificationEngine(max_retries=0).verify(r, {}, TaskStep("a", "x", "navigate"))
+    assert any("page_load" in f for f in v.failures)  # missing data is not a pass
+
+
+def test_state_change_fails_closed_when_result_has_no_flag():
+    r = ActionResult(action_id="a", success=True, data={"element_exists": True})
+    v = VerificationEngine(max_retries=0).verify(r, {}, TaskStep("a", "x", "click"))
+    assert any("state_change" in f for f in v.failures)
+
+
+def test_side_effect_check_matches_prefixed_key():
+    r = ActionResult(action_id="a", success=True,
+                     data={"exitCode": 0, "stdout": "x", "side_effects": {"file": True}})
+    v = VerificationEngine(max_retries=0).verify(r, {"side_effect_file": True}, TaskStep("a", "x", "run"))
+    assert not any("side_effect" in f for f in v.failures)
+
+
+def test_file_check_failure_says_which_path_is_missing(tmp_path):
+    missing = tmp_path / "nope.txt"
+    v = VerificationEngine(max_retries=0).verify(
+        ActionResult(action_id="a", success=True), {"path": str(missing)}, TaskStep("a", "x", "create"))
+    assert any(str(missing) in f for f in v.failures)

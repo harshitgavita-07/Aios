@@ -83,6 +83,9 @@ That's not a chatbot. That's a **digital coworker**. That's AIOS.
 2. **SCR Runtime executes** — every real-world action, actually performed
 3. **Desktop Studio observes** — replay, metrics, timelines, execution graphs
 
+Only layers 1 and 2 exist today (and inside SCR Runtime, only terminal execution is wired
+through the bridge). Desktop Studio is not built yet.
+
 ---
 
 ## ✨ Feature Drop
@@ -105,9 +108,9 @@ That's not a chatbot. That's a **digital coworker**. That's AIOS.
 - 📝 **Docs on Autopilot** — API docs, README updates, change summaries
 - 🚢 **Ship It** — build, package, deploy, verify, roll back if it breaks
 
-### 🔌 A Real Plugin Platform
+### 🔌 A Plugin Platform
 
-Browser automation (Playwright) · Filesystem · Terminal · Git/GitHub · Docker/Kubernetes · Email · Calendar · Slack · Notion · Linear — and it's built to grow.
+Terminal is the one plugin with an execution backend today (through SCR Runtime). Browser automation (Playwright) · Filesystem · Git/GitHub · Docker/Kubernetes · Email · Calendar · Slack · Notion · Linear are recognised by the planner and reported as "no backend yet" — an honest failure, not a fake success.
 
 ---
 
@@ -191,6 +194,10 @@ print(f"Steps: {len(plan.steps)}")           # 1
 
 ### Real Engineering, Fully Delegated
 
+> These two are the target workflows the templates are built around. Today's planner emits
+> the first steps only (6 for npm publish, 2 for clone), and terminal is the only step type
+> that can actually execute.
+
 **"Publish SCR Runtime to npm"**
 ```
 AIOS Plan:
@@ -234,21 +241,21 @@ python examples/verified_delegation.py # runnable demo
 
 ```
 Aios/
-├── app.py                      # Main entry point
-├── requirements.txt            # Python dependencies
-├── README.md                   # This file
+├── app.py                           # Desktop entry point (Qt bubble + workspace UI)
+├── settings.py                      # Settings panel (model catalog / install helpers)
+├── requirements.txt                 # Desktop app dependencies
+├── package.json                     # Node-side manifest for the SCR Runtime adapter
+├── README.md                        # This file
 ├── src/
-│   ├── shared/types.py         # Core data models
+│   ├── shared/types.py              # Core data models
 │   ├── orchestrator/
-│   │   ├── intent_engine.py        # Natural language parsing
-│   │   ├── planning_engine.py      # Workflow planning
-│   │   └── verification_engine.py  # Result verification
-│   ├── adapters/                # Runtime/browser adapters
-│   ├── controllers/             # Application controllers
-│   ├── services/                # Business logic services
-│   ├── storage/                 # Persistence layer
-│   └── ui/                      # User interface components
-└── tests/                       # Test suite
+│   │   ├── intent_engine.py         # Natural language parsing
+│   │   ├── planning_engine.py       # Workflow planning
+│   │   └── verification_engine.py   # Result verification (checks the real disk)
+│   ├── execution/plan_executor.py   # Walks a plan's steps in dependency order
+│   └── adapters/                    # SCR Runtime bridge (Node subprocess)
+├── examples/verified_delegation.py  # Runnable demo: the agent claims "done", AIOS checks
+└── tests/                           # Test suite
 ```
 
 ---
@@ -317,7 +324,7 @@ pytest                                # tests
 
 ## 🆘 Support
 
-- 📚 **Docs** — see `/docs`
+- 📚 **Docs** — this README, plus `examples/` for the runnable ones
 - 🐛 **Issues** — [github.com/harshitgavita-07/Aios/issues](https://github.com/harshitgavita-07/Aios/issues)
 - 💬 **Discussions** — [github.com/harshitgavita-07/Aios/discussions](https://github.com/harshitgavita-07/Aios/discussions)
 

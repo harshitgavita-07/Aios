@@ -1,62 +1,72 @@
 # Contributing to Aios
 
-Aios is an open-source local AI desktop assistant. Contributions are welcome!
+Aios is an open-source orchestration layer for "digital coworkers": natural language in, an
+execution plan out, the plan executed, and every result independently verified before it is
+reported as done. Contributions are welcome!
 
 ## Project Structure
 
 ```
 Aios/
-├── app.py           # Entry point (QApplication + Bubble + DesktopAssistant)
-├── bubble.py        # Floating always-on-top widget
-├── ui.py            # Chat UI — streaming tokens, typing animation, settings
-├── worker.py        # QThread wrapper for non-blocking LLM inference
-├── brain.py         # Input processing → LLM
-├── agent.py         # Router (future: plugins for web search, calendar, etc.)
-├── llm.py           # Ollama SDK wrapper — chat, streaming, model management
-├── hardware.py      # GPU/CPU/VRAM detection + model recommendation
-├── settings.py      # Settings panel — model catalog, download, performance
-├── requirements.txt # Runtime dependencies (PySide6 + ollama)
-└── requirements-dev.txt
+├── app.py                      # Desktop entry point (Qt bubble + workspace UI)
+├── settings.py                 # Settings panel (model catalog / install helpers)
+├── src/
+│   ├── shared/types.py         # Core data models (Intent, TaskStep, ActionResult, ...)
+│   ├── orchestrator/
+│   │   ├── intent_engine.py        # Natural language -> structured intent
+│   │   ├── planning_engine.py      # Intent -> execution plan
+│   │   └── verification_engine.py  # ActionResult -> verified or not (checks the real disk)
+│   ├── execution/plan_executor.py  # Walks a plan's steps in dependency order
+│   └── adapters/               # Runtime boundary: SCR Runtime over a Node bridge
+├── examples/verified_delegation.py # Runnable demo: the agent claims "done", Aios checks
+├── tests/                      # Core test suite (pure Python, no GUI, no Node)
+└── requirements.txt            # Desktop app dependencies
 ```
 
 ## Key Design Decisions
 
-- **Ollama SDK** (`ollama.chat()`) instead of subprocess — cleaner, faster, proper error handling
-- **Streaming** — tokens display in real time via `QThread` + Qt signals
-- **Hardware-aware** — auto-detects VRAM and picks the best model from installed ones
-- **pyaccelerate (optional)** — provides extended GPU info (architecture, CUDA cores, memory type, bandwidth)
-- **Non-blocking UI** — all LLM calls run in `worker.py` on a background thread
-- **Settings panel** — searchable model catalog with download, performance profiles, dependency management
-
-## Ideas for Contribution
-
-- 🎤 **Voice I/O** — Add speech-to-text input and TTS output
-- 🔌 **Plugin system** — Allow custom skill modules in `agent.py` (web search, calendar, etc.)
-- ⌨️ **Global hotkey** — Summon the assistant from anywhere on the desktop
-- 💾 **Conversation memory** — Persist chat history across sessions
-- 🎨 **UI themes** — Light mode, custom color schemes
-- 📎 **File/image input** — Drag and drop files for context
-- 📊 **Token usage display** — Show tokens/sec and context window usage
+- **Verification is independent** — a step is only "done" when a check ran against reality
+  (the disk, the runtime's exit code), never because the agent said so. File checks fail closed
+  when no path is given.
+- **One execution boundary** — `RuntimeAdapter` is the only thing that talks to SCR Runtime;
+  the orchestrator never executes anything itself.
+- **Honest failures** — a plugin with no backend returns a real failure, never a fake success.
+- **Non-blocking UI** — execution runs on a background thread with its own asyncio loop
+  (`RuntimeController` in `app.py`).
 
 ## Setup
+
+Core (no GUI, no Node, no model):
 
 ```bash
 git clone https://github.com/harshitgavita-07/Aios.git
 cd Aios
-pip install -r requirements.txt
-python app.py
+pip install pytest
+python examples/verified_delegation.py
+python -m pytest
 ```
 
-### Optional: Enhanced Hardware Profiling
+Desktop app (additionally needs PySide6 and a sibling SCR checkout):
 
 ```bash
-pip install pyaccelerate
+pip install -r requirements.txt
+# requires a sibling checkout at ../SCR with `npm run build` already run there
+npm install
+python app.py
 ```
 
 ## PR Guidelines
 
 - Keep changes focused and minimal
-- Test with at least one Ollama model before submitting
-- Use the Ollama SDK (`ollama.chat()`, `ollama.list()`, `ollama.pull()`) — no subprocess
-- Keep the UI responsive — run blocking work in `QThread` (see `worker.py`)
+- Run `pytest` before submitting; add a test for any behaviour change
+- Never make a check pass when it could not run — fail closed instead
 - Update README if your change affects usage or adds features
+
+## Ideas for Contribution
+
+- 🔌 **Plugin backends** — wire more plugins through the SCR Runtime bridge (browser, git, filesystem)
+- 🎤 **Voice I/O** — Add speech-to-text input and TTS output
+- ⌨️ **Global hotkey** — Summon the assistant from anywhere on the desktop
+- 💾 **Conversation memory** — Persist chat history across sessions
+- 🎨 **UI themes** — Light mode, custom color schemes
+- 📎 **File/image input** — Drag and drop files for context
